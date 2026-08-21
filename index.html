@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e1013">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ReadTimer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Reading Timer</title>
+<style>
+:root{
+  --bg:#0e1013; --card:#171a20; --card2:#1d2129; --line:#272c35;
+  --text:#e9ebef; --muted:#98a1ad; --accent:#ffb454; --accent-dim:#8a6224;
+  --good:#4cc38a; --bad:#e5645c; --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior-y:none;
+}
+#app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+.view{flex:1;padding:calc(env(safe-area-inset-top) + 14px) 18px 18px;display:none}
+.view.active{display:block}
+h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--card2);border:1px solid var(--line);border-radius:12px;
+  padding:12px 18px;font-size:15px;font-weight:600;transition:transform .06s ease,opacity .15s;
+}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:#14100a;border-color:transparent}
+.btn.danger{color:var(--bad)}
+.btn.block{width:100%}
+.chiprow{display:flex;gap:8px;margin-bottom:12px}
+.chip{
+  flex:1;padding:8px 0;border-radius:10px;border:1px solid var(--line);
+  background:var(--card2);font-size:13px;font-weight:600;color:var(--muted);text-align:center;
+}
+.chip.on{color:#14100a;background:var(--accent);border-color:transparent}
+
+.timerwrap{display:flex;flex-direction:column;align-items:center;padding:8px 0 4px}
+.ring{position:relative;width:220px;height:220px}
+.ring svg{transform:rotate(-90deg)}
+.ring .track{stroke:var(--line)}
+.ring .prog{stroke:var(--accent);transition:stroke-dashoffset .25s linear;stroke-linecap:round}
+.timertext{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.timertext .t{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.timertext .lbl{font-size:12px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.08em}
+.timerbtns{display:flex;gap:10px;width:100%;margin-top:14px}
+.timerbtns .btn{flex:1;padding:14px 0;font-size:16px}
+
+.habit{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line)}
+.habit:last-child{border-bottom:none}
+.check{
+  width:28px;height:28px;border-radius:50%;border:2px solid var(--line);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:15px;color:transparent;transition:all .15s;
+}
+.habit.done .check{background:var(--good);border-color:var(--good);color:#08130d}
+.habit .name{flex:1;font-size:15px;font-weight:600}
+.habit.done .name{color:var(--muted);text-decoration:line-through}
+.tally{display:flex;align-items:center;gap:2px}
+.tally button{width:34px;height:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-size:17px;font-weight:700}
+.tally .n{min-width:30px;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent)}
+.donebanner{
+  display:none;align-items:center;gap:10px;background:rgba(76,195,138,.12);
+  border:1px solid rgba(76,195,138,.35);color:var(--good);border-radius:12px;
+  padding:12px 14px;font-size:14px;font-weight:600;margin-bottom:14px;
+}
+.donebanner.show{display:flex}
+
+textarea{
+  width:100%;min-height:140px;background:var(--card2);border:1px solid var(--line);
+  border-radius:12px;color:var(--text);font-size:15px;line-height:1.5;padding:12px;resize:vertical;
+}
+textarea:focus{outline:none;border-color:var(--accent-dim)}
+select{
+  width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;
+  color:var(--text);padding:12px;font-size:15px;appearance:none;
+}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin:10px 2px 12px}
+.readingmode{display:none}
+.readingmode.active{display:block}
+.passage{
+  font-size:19px;line-height:1.75;white-space:pre-wrap;
+  max-height:46dvh;overflow:auto;padding:4px 2px 12px;
+}
+.stopwatch{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;margin:6px 0 0}
+.swsub{color:var(--muted);font-size:13px;text-align:center;margin:2px 0 14px;min-height:16px}
+.metrorow{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.metrorow .btn{flex-shrink:0;padding:9px 12px;font-size:13px;font-weight:600}
+.metrorow input[type=range]{flex:1;accent-color:var(--accent)}
+.result{text-align:center;padding:22px 16px}
+.result .wpm{font-size:52px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.result .unit{color:var(--muted);font-size:14px;margin-bottom:6px}
+.result .detail{color:var(--muted);font-size:14px;margin-bottom:16px}
+.range{display:inline-block;padding:5px 12px;border-radius:99px;font-size:13px;font-weight:600;margin-bottom:14px}
+.range.ok{background:rgba(76,195,138,.14);color:var(--good)}
+.range.slow{background:rgba(255,180,84,.14);color:var(--accent)}
+.range.fast{background:rgba(229,100,92,.14);color:var(--bad)}
+
+.stats{display:flex;gap:10px;margin-bottom:14px}
+.stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;text-align:center}
+.stat .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-top:3px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cell{
+  aspect-ratio:1;border-radius:8px;background:var(--card2);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.cell.partial{background:rgba(255,180,84,.18);border-color:rgba(255,180,84,.4);color:var(--accent)}
+.cell.full{background:var(--accent);border-color:transparent;color:#14100a;font-weight:700}
+.cell.today{outline:2px solid var(--text);outline-offset:1px}
+.readlist .row{display:flex;justify-content:space-between;align-items:baseline;padding:11px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.readlist .row:last-child{border-bottom:none}
+.readlist .wpm{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.readlist .when{color:var(--muted);font-size:12px}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:18px 0}
+
+nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:10;
+  background:rgba(14,16,19,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  display:flex;justify-content:center;gap:6px;
+  padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+nav button{
+  flex:1;max-width:130px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:7px 0;border-radius:12px;color:var(--muted);font-size:11px;font-weight:600;
+}
+nav button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--accent)}
+
+.toast{
+  position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
+  background:#22262e;border:1px solid var(--line);color:var(--text);
+  padding:11px 18px;border-radius:99px;font-size:14px;font-weight:600;
+  opacity:0;pointer-events:none;transition:all .25s;z-index:50;white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.hint{
+  display:none;background:var(--card);border:1px dashed var(--accent-dim);border-radius:12px;
+  padding:12px 14px;font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5;
+}
+.hint.show{display:block}
+.hint b{color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section class="view active" id="view-today">
+    <h1>Today</h1>
+    <p class="sub" id="todaySub"></p>
+    <div class="hint" id="installHint">
+      <b>One-time setup:</b> open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. It will launch full-screen like an app and work offline.
+    </div>
+    <div class="donebanner" id="doneBanner"></div>
+    <div class="card">
+      <div class="chiprow" id="presets"></div>
+      <div class="timerwrap">
+        <div class="ring">
+          <svg width="220" height="220" viewBox="0 0 220 220">
+            <circle class="track" cx="110" cy="110" r="96" fill="none" stroke-width="10"/>
+            <circle class="prog" id="ringProg" cx="110" cy="110" r="96" fill="none" stroke-width="10"/>
+          </svg>
+          <div class="timertext">
+            <div class="t" id="timerText">10:00</div>
+            <div class="lbl" id="timerLbl">ready</div>
+          </div>
+        </div>
+        <div class="timerbtns">
+          <button class="btn primary" id="startBtn">Start</button>
+          <button class="btn" id="resetBtn">Reset</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="habitCard">
+      <div class="habit" data-ex="vocal">
+        <div class="check">&#10003;</div><div class="name">Vocal warm-up</div>
+      </div>
+      <div class="habit" data-ex="qualifier">
+        <div class="check">&#10003;</div><div class="name">Qualifier audit</div>
+        <div class="tally">
+          <button data-tally="-1">&minus;</button>
+          <span class="n" id="tallyN">0</span>
+          <button data-tally="1">+</button>
+        </div>
+      </div>
+      <div class="habit" data-ex="reading">
+        <div class="check">&#10003;</div><div class="name">Reading passages</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-read">
+    <div id="readSetup">
+      <h1>Read</h1>
+      <p class="sub">Measure your pace against your target.</p>
+      <div class="card">
+        <div class="sub" style="margin:0 2px 8px">Target pace (wpm)</div>
+        <div class="chiprow" id="paceChips" style="margin-bottom:0"></div>
+      </div>
+      <div class="card">
+        <select id="passageSelect"></select>
+        <div style="height:12px"></div>
+        <textarea id="passageText" spellcheck="false"></textarea>
+        <div class="meta"><span id="wordCount">0 words</span><span id="eta">~0:00 at 140 wpm</span></div>
+        <button class="btn primary block" id="beginReadBtn">Start reading</button>
+      </div>
+    </div>
+    <div class="readingmode" id="readingMode">
+      <div class="stopwatch" id="stopwatch">0:00</div>
+      <div class="swsub" id="swSub">speaking</div>
+      <div class="metrorow">
+        <button class="btn" id="metroBtn" aria-pressed="false">Metronome: off</button>
+        <input type="range" id="metroVol" min="0" max="1" step="0.05" aria-label="Metronome volume">
+      </div>
+      <div class="passage" id="passageDisplay"></div>
+      <button class="btn block" id="pauseBtn">Pause</button>
+      <div style="height:10px"></div>
+      <button class="btn primary block" id="finishReadBtn">Done</button>
+      <div style="height:10px"></div>
+      <button class="btn danger block" id="cancelReadBtn">Cancel</button>
+    </div>
+    <div class="result card" id="resultCard" style="display:none">
+      <div class="wpm" id="resWpm">0</div>
+      <div class="unit">spoken words per minute</div>
+      <div class="range" id="resRange"></div>
+      <div class="detail" id="resDetail"></div>
+      <button class="btn primary block" id="againBtn">Read again</button>
+    </div>
+  </section>
+
+  <section class="view" id="view-history">
+    <h1>History</h1>
+    <p class="sub">Consistency beats intensity.</p>
+    <div class="stats">
+      <div class="stat"><div class="v" id="stStreak">0</div><div class="k">day streak</div></div>
+      <div class="stat"><div class="v" id="stWeek">0</div><div class="k">last 7 days</div></div>
+      <div class="stat"><div class="v" id="stWpm">&ndash;</div><div class="k">avg wpm</div></div>
+    </div>
+    <div class="card"><div class="grid" id="grid"></div></div>
+    <div class="card">
+      <div class="sub" style="margin-bottom:4px">Recent reads</div>
+      <div class="readlist" id="readList"></div>
+    </div>
+    <div class="card">
+      <div class="sub" style="margin-bottom:8px">Backup</div>
+      <div class="chiprow" style="margin-bottom:0">
+        <button class="btn" id="exportBtn">Export</button>
+        <button class="btn" id="importBtn">Import</button>
+      </div>
+      <textarea id="backupText" spellcheck="false" style="display:none;margin-top:10px;min-height:90px"></textarea>
+      <button class="btn primary block" id="loadBackupBtn" style="display:none;margin-top:10px">Load backup</button>
+    </div>
+  </section>
+
+</div>
+
+<nav>
+  <button data-view="today" class="on">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+    Today
+  </button>
+  <button data-view="read">
+    <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5V5.5M20 18v3H6.5"/></svg>
+    Read
+  </button>
+  <button data-view="history">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+    History
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const DAY=86400000;
+const key=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
+const todayKey=()=>key(new Date());
+
+const EXERCISES=["vocal","qualifier","reading"];
+let sessions=load("rt_sessions",{});
+let reads=load("rt_reads",[]);
+let settings=Object.assign({minutes:10,targetWpm:140,metroVol:0.7},load("rt_settings",{}));
+
+function load(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch(e){return def}}
+function save(){localStorage.setItem("rt_sessions",JSON.stringify(sessions));localStorage.setItem("rt_reads",JSON.stringify(reads));localStorage.setItem("rt_settings",JSON.stringify(settings))}
+
+function sessionFor(dk){if(!sessions[dk])sessions[dk]={vocal:false,qualifier:false,reading:false,tally:0};return sessions[dk]}
+function isFull(dk){const s=sessions[dk];return !!s&&EXERCISES.every(e=>s[e])}
+
+let toastTimer;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2200)}
+
+let wakeLock=null;
+async function keepAwake(){try{wakeLock=await navigator.wakeLock.request("screen")}catch(e){}}
+function releaseAwake(){if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&(timer.running||readingActive))keepAwake()});
+
+let audioCtx=null,audioUnlocked=false;
+function ensureCtx(){
+  audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")audioCtx.resume();
+  if(!audioUnlocked&&audioCtx.state==="running"){
+    const b=audioCtx.createBuffer(1,1,22050),s=audioCtx.createBufferSource();
+    s.buffer=b;s.connect(audioCtx.destination);s.start(0);
+    audioUnlocked=true;
+  }
+  return audioCtx;
+}
+function chime(){
+  try{
+    ensureCtx();
+    const t0=audioCtx.currentTime;
+    [[880,0],[1174.66,.18]].forEach(([f,off])=>{
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0,t0+off);
+      g.gain.linearRampToValueAtTime(.4,t0+off+.02);
+      g.gain.exponentialRampToValueAtTime(.001,t0+off+.6);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t0+off);o.stop(t0+off+.65);
+    });
+  }catch(e){}
+}
+
+const metro={enabled:false,next:0,timer:null,gain:null,scheduled:0};
+function tickAt(when){
+  [[1046,1],[2093,.35]].forEach(([f,v])=>{
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type="sine";o.frequency.value=f;
+    g.gain.setValueAtTime(v,when);
+    g.gain.exponentialRampToValueAtTime(.001,when+.07);
+    o.connect(g).connect(metro.gain);
+    o.start(when);o.stop(when+.09);
+  });
+  metro.scheduled++;
+}
+function metroSchedule(){
+  const spb=60/settings.targetWpm;
+  while(metro.next<audioCtx.currentTime+.25){
+    tickAt(Math.max(metro.next,audioCtx.currentTime+.01));
+    metro.next+=spb;
+  }
+}
+function metroStart(){
+  ensureCtx();
+  if(!metro.gain){metro.gain=audioCtx.createGain();metro.gain.connect(audioCtx.destination)}
+  metro.gain.gain.value=settings.metroVol;
+  metro.enabled=true;
+  $("#metroBtn").textContent="Metronome: on";
+  $("#metroBtn").setAttribute("aria-pressed","true");
+  if(audioCtx.state!=="running"){
+    toast("Sound blocked \u2014 tap Metronome again");
+    return;
+  }
+  metro.next=audioCtx.currentTime+.05;
+  clearInterval(metro.timer);
+  metro.timer=setInterval(metroSchedule,90);
+  tickAt(metro.next);
+  metro.next+=60/settings.targetWpm;
+}
+function metroStop(disable){
+  clearInterval(metro.timer);metro.timer=null;
+  if(disable){
+    metro.enabled=false;
+    $("#metroBtn").textContent="Metronome: off";
+    $("#metroBtn").setAttribute("aria-pressed","false");
+  }
+}
+$("#metroBtn").addEventListener("click",()=>{metro.enabled?metroStop(true):metroStart()});
+$("#metroVol").addEventListener("input",e=>{
+  settings.metroVol=parseFloat(e.target.value);save();
+  if(metro.gain)metro.gain.gain.value=settings.metroVol;
+});
+
+const CIRC=2*Math.PI*96;
+const ring=$("#ringProg");
+ring.style.strokeDasharray=CIRC;
+
+const timer={running:false,endsAt:0,remaining:settings.minutes*60*1000,total:settings.minutes*60*1000};
+let tickId=null;
+
+function fmt(ms){
+  const s=Math.max(0,Math.ceil(ms/1000));
+  return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+}
+function renderTimer(){
+  const rem=timer.running?timer.endsAt-Date.now():timer.remaining;
+  $("#timerText").textContent=fmt(rem);
+  const frac=Math.max(0,Math.min(1,(timer.running?rem:timer.remaining)/timer.total));
+  ring.style.strokeDashoffset=CIRC*(1-frac);
+  $("#timerLbl").textContent=timer.running?"focusing":(rem<=0?"done":"ready");
+}
+function startTick(){
+  clearInterval(tickId);
+  tickId=setInterval(()=>{
+    if(timer.running){
+      const rem=timer.endsAt-Date.now();
+      if(rem<=0){timer.running=false;timer.remaining=0;clearInterval(tickId);releaseAwake();chime();$("#startBtn").textContent="Start";toast("Session complete")}
+      renderTimer();
+    }
+  },250);
+}
+$("#startBtn").addEventListener("click",()=>{
+  if(timer.running){
+    timer.remaining=Math.max(0,timer.endsAt-Date.now());
+    timer.running=false;releaseAwake();
+    $("#startBtn").textContent="Resume";
+  }else{
+    if(timer.remaining<=0)timer.remaining=timer.total;
+    timer.endsAt=Date.now()+timer.remaining;
+    timer.running=true;keepAwake();
+    $("#startBtn").textContent="Pause";
+    startTick();
+  }
+  renderTimer();
+});
+$("#resetBtn").addEventListener("click",()=>{
+  timer.running=false;clearInterval(tickId);releaseAwake();
+  timer.total=settings.minutes*60*1000;timer.remaining=timer.total;
+  $("#startBtn").textContent="Start";renderTimer();
+});
+
+const presetsEl=$("#presets");
+[5,10,15].forEach(m=>{
+  const b=document.createElement("button");
+  b.className="chip"+(m===settings.minutes?" on":"");
+  b.textContent=m+" min";
+  b.addEventListener("click",()=>{
+    settings.minutes=m;save();
+    presetsEl.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b));
+    if(!timer.running){timer.total=m*60*1000;timer.remaining=timer.total;renderTimer()}
+  });
+  presetsEl.appendChild(b);
+});
+
+function renderHabits(){
+  const dk=todayKey(),s=sessionFor(dk);
+  document.querySelectorAll(".habit").forEach(h=>{
+    h.classList.toggle("done",!!s[h.dataset.ex]);
+  });
+  $("#tallyN").textContent=s.tally;
+  const full=isFull(dk);
+  const banner=$("#doneBanner");
+  banner.classList.toggle("show",full);
+  if(full)banner.textContent="Day complete \u2014 "+streak()+"-day streak";
+}
+document.querySelectorAll(".habit").forEach(h=>{
+  h.addEventListener("click",e=>{
+    if(e.target.closest(".tally"))return;
+    const dk=todayKey(),s=sessionFor(dk);
+    s[h.dataset.ex]=!s[h.dataset.ex];save();renderAll();
+  });
+});
+document.querySelectorAll(".tally button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    const s=sessionFor(todayKey());
+    s.tally=Math.max(0,s.tally+parseInt(b.dataset.tally,10));
+    save();renderHabits();
+  });
+});
+
+function streak(){
+  let n=0,d=new Date();
+  if(!isFull(key(d)))d.setTime(d.getTime()-DAY);
+  while(isFull(key(d))){n++;d.setTime(d.getTime()-DAY)}
+  return n;
+}
+
+const PASSAGES=[
+  {name:"Gettysburg Address",text:"Four score and seven years ago our fathers brought forth on this continent, a new nation, conceived in Liberty, and dedicated to the proposition that all men are created equal.\n\nNow we are engaged in a great civil war, testing whether that nation, or any nation so conceived and so dedicated, can long endure. We are met on a great battle-field of that war. We have come to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live. It is altogether fitting and proper that we should do this.\n\nBut, in a larger sense, we can not dedicate\u2014we can not consecrate\u2014we can not hallow\u2014this ground. The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract. The world will little note, nor long remember what we say here, but it can never forget what they did here."},
+  {name:"The Art of Public Speaking (excerpt)",text:"The only way to learn public speaking is by doing it. No amount of theory, no study of rules, no listening to lectures will make you a speaker. You must speak. Stand on your feet and speak, and speak again.\n\nConfidence comes not from remembering rules, but from forgetting them\u2014from having mastered them so thoroughly that they have become second nature. The audience forgives everything except dullness. They will pardon a stumble, a misplaced word, even a forgotten passage; but they will not forgive a speaker who does not care about his subject.\n\nCare first. Conviction is contagious. If you believe deeply in what you say, your listeners will find themselves believing too, almost before they know why."},
+  {name:"Warm-up tongue twisters",text:"She sells sea shells by the sea shore.\nThe sixth sick sheikh's sixth sheep's sick.\nPeter Piper picked a peck of pickled peppers.\nRed leather, yellow leather. Red leather, yellow leather.\nUnique New York, unique New York.\nThe lips, the teeth, the tip of the tongue.\n\nA proper copper coffee pot. A proper copper coffee pot.\nEleven benevolent elephants. Eleven benevolent elephants.\nThirty-three thirsty thieves thundered through the thicket."},
+];
+const sel=$("#passageSelect"),ta=$("#passageText");
+PASSAGES.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;sel.appendChild(o)});
+const customOpt=document.createElement("option");customOpt.value="custom";customOpt.textContent="Custom text";sel.appendChild(customOpt);
+
+const paceEl=$("#paceChips");
+[60,80,100,120,140,160].forEach(w=>{
+  const b=document.createElement("button");
+  b.className="chip"+(w===settings.targetWpm?" on":"");
+  b.textContent=w;
+  b.addEventListener("click",()=>{
+    settings.targetWpm=w;save();
+    paceEl.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b));
+    updateMeta();
+  });
+  paceEl.appendChild(b);
+});
+
+function words(t){return t.trim()?t.trim().split(/\s+/).length:0}
+function updateMeta(){
+  const w=words(ta.value);
+  const secs=Math.round(w/settings.targetWpm*60);
+  $("#wordCount").textContent=w+" word"+(w===1?"":"s");
+  $("#eta").textContent="~"+fmt(secs*1000)+" at "+settings.targetWpm+" wpm";
+}
+sel.addEventListener("change",()=>{
+  if(sel.value==="custom"){ta.value="";ta.focus()}
+  else ta.value=PASSAGES[sel.value].text;
+  updateMeta();
+});
+ta.addEventListener("input",()=>{sel.value=words(ta.value)>0&&sel.value!=="custom"?"custom":sel.value;updateMeta()});
+ta.value=PASSAGES[0].text;updateMeta();
+
+let readingActive=false;
+const readState={start:0,words:0,text:"",speakMs:0,resumeAt:0,paused:false,pauses:0};
+let swId=null;
+function fmtSW(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+
+$("#beginReadBtn").addEventListener("click",()=>{
+  const w=words(ta.value);
+  if(w<10){toast("Enter at least 10 words");return}
+  Object.assign(readState,{start:Date.now(),words:w,text:ta.value,speakMs:0,resumeAt:Date.now(),paused:false,pauses:0});
+  readingActive=true;
+  $("#readSetup").style.display="none";
+  $("#resultCard").style.display="none";
+  $("#readingMode").classList.add("active");
+  $("#passageDisplay").textContent=readState.text;
+  $("#stopwatch").textContent="0:00";
+  $("#swSub").textContent="speaking \u2014 tap pause at each clause break";
+  $("#pauseBtn").textContent="Pause";
+  metroStop(true);
+  $("#metroVol").value=settings.metroVol;
+  clearInterval(swId);
+  swId=setInterval(()=>{$("#stopwatch").textContent=fmtSW(Date.now()-readState.start)},250);
+  keepAwake();
+});
+$("#pauseBtn").addEventListener("click",()=>{
+  if(readState.paused){
+    readState.paused=false;readState.resumeAt=Date.now();
+    $("#pauseBtn").textContent="Pause";$("#swSub").textContent="speaking";
+    if(metro.enabled)metroStart();
+  }else{
+    readState.paused=true;readState.pauses++;
+    readState.speakMs+=Date.now()-readState.resumeAt;
+    $("#pauseBtn").textContent="Resume";$("#swSub").textContent="paused";
+    metroStop(false);
+  }
+});
+$("#cancelReadBtn").addEventListener("click",()=>{
+  readingActive=false;
+  metroStop(true);
+  clearInterval(swId);releaseAwake();
+  $("#readingMode").classList.remove("active");
+  $("#readSetup").style.display="";
+});
+$("#finishReadBtn").addEventListener("click",()=>{
+  if(!readState.paused)readState.speakMs+=Date.now()-readState.resumeAt;
+  const totalMs=Date.now()-readState.start;
+  readingActive=false;
+  metroStop(true);
+  clearInterval(swId);releaseAwake();
+  $("#readingMode").classList.remove("active");
+  if(readState.speakMs<5000){$("#readSetup").style.display="";toast("Too short to measure");return}
+  const net=Math.round(readState.words/(readState.speakMs/60000));
+  const gross=Math.round(readState.words/(totalMs/60000));
+  reads.unshift({ts:Date.now(),wpm:net,gross:gross,words:readState.words,sec:Math.round(totalMs/1000)});
+  if(reads.length>200)reads.length=200;
+  save();
+  $("#resWpm").textContent=net;
+  const t=settings.targetWpm,r=$("#resRange");
+  if(net>=t*.9&&net<=t*1.1){r.className="range ok";r.textContent="On target ("+t+" wpm)"}
+  else if(net<t){r.className="range slow";r.textContent="Below target ("+t+" wpm)"}
+  else{r.className="range fast";r.textContent="Above target ("+t+" wpm)"}
+  $("#resDetail").textContent=readState.words+" words \u00b7 spoke "+fmtSW(readState.speakMs)+" \u00b7 paused "+fmtSW(totalMs-readState.speakMs)+" ("+readState.pauses+") \u00b7 effective "+gross+" wpm with pauses";
+  $("#resultCard").style.display="";
+  $("#readSetup").style.display="none";
+  renderHistory();
+});
+$("#againBtn").addEventListener("click",()=>{
+  $("#resultCard").style.display="none";
+  $("#readSetup").style.display="";
+});
+
+function renderHistory(){
+  $("#stStreak").textContent=streak();
+  let wk=0;for(let i=0;i<7;i++){const d=new Date(Date.now()-i*DAY);if(isFull(key(d)))wk++}
+  $("#stWeek").textContent=wk;
+  const recent=reads.slice(0,5);
+  $("#stWpm").textContent=recent.length?Math.round(recent.reduce((a,r)=>a+r.wpm,0)/recent.length):"\u2013";
+
+  const grid=$("#grid");grid.innerHTML="";
+  for(let i=27;i>=0;i--){
+    const d=new Date(Date.now()-i*DAY),dk=key(d);
+    const c=document.createElement("div");
+    c.className="cell";
+    const s=sessions[dk];
+    if(s){const n=EXERCISES.filter(e=>s[e]).length;if(n===3)c.classList.add("full");else if(n>0)c.classList.add("partial")}
+    if(i===0)c.classList.add("today");
+    c.textContent=d.getDate();
+    grid.appendChild(c);
+  }
+
+  const list=$("#readList");
+  if(!reads.length){list.innerHTML='<div class="empty">No readings yet. Head to the Read tab.</div>';return}
+  list.innerHTML="";
+  reads.slice(0,8).forEach(r=>{
+    const row=document.createElement("div");row.className="row";
+    const d=new Date(r.ts);
+    const when=d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+" "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+    row.innerHTML='<span><span class="wpm">'+r.wpm+'</span> wpm'+(r.gross?' <span style="color:var(--muted)">\u00b7 eff '+r.gross+"</span>":"")+' \u00b7 '+r.words+' words</span><span class="when">'+when+"</span>";
+    list.appendChild(row);
+  });
+}
+
+document.querySelectorAll("nav button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+    $("#view-"+b.dataset.view).classList.add("active");
+    window.scrollTo(0,0);
+  });
+});
+
+function renderAll(){renderTimer();renderHabits();renderHistory()}
+
+$("#exportBtn").addEventListener("click",async()=>{
+  const data=JSON.stringify({sessions:sessions,reads:reads});
+  try{await navigator.clipboard.writeText(data);toast("Backup copied to clipboard")}
+  catch(e){const b=$("#backupText");b.style.display="";b.value=data;b.select();toast("Copy the text below")}
+});
+$("#importBtn").addEventListener("click",()=>{
+  $("#backupText").style.display="";$("#loadBackupBtn").style.display="";
+  $("#backupText").value="";$("#backupText").placeholder="Paste backup JSON here";
+});
+$("#loadBackupBtn").addEventListener("click",()=>{
+  try{
+    const d=JSON.parse($("#backupText").value);
+    if(!d||typeof d!=="object")throw new Error("bad");
+    if(d.sessions)sessions=d.sessions;
+    if(d.reads)reads=d.reads;
+    save();renderAll();
+    $("#backupText").style.display="none";$("#loadBackupBtn").style.display="none";
+    toast("Backup loaded");
+  }catch(e){toast("Invalid backup data")}
+});
+
+const standalone=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+if(!standalone&&/iphone|ipad/i.test(navigator.userAgent))$("#installHint").classList.add("show");
+
+$("#todaySub").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+window.__rt={metro:metro,getCtx:function(){return audioCtx}};
+renderAll();
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
